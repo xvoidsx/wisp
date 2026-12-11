@@ -200,8 +200,11 @@ import { UserMessageSelectorComponent } from "./components/user-message-selector
 import {
 	flareWispFlame,
 	setWispFlameMode,
+	sparkWispFlame,
 	startWispShimmer,
+	wispEclipse,
 	wispFlameLines,
+	wispStartupWhisper,
 	wispWordmark,
 } from "./components/wisp-flame.ts";
 import { editInExternalEditor } from "./external-editor.ts";
@@ -1181,11 +1184,12 @@ export class InteractiveMode {
 			const withFlame = (hints: string) => {
 				const [tip, upper, lower, base] = wispFlameLines();
 				const [firstHint, ...restHints] = hints.split("\n");
+				const whisper = wispStartupWhisper();
 				return [
-					`${tip}  ${wispWordmark()} ${theme.fg("dim", `v${this.version}`)}`,
+					`${tip}  ${wispWordmark()} ${theme.fg("dim", `v${this.version}`)}${whisper ? theme.fg("dim", `  ·  ${whisper}`) : ""}`,
 					`${upper}  ${firstHint ?? ""}`,
 					lower,
-					base,
+					`${base}  ${wispEclipse()}`,
 					...restHints,
 				].join("\n");
 			};
@@ -3464,6 +3468,8 @@ export class InteractiveMode {
 		this.defaultEditor.onSubmit = async (text: string) => {
 			text = text.trim();
 			if (!text) return;
+			// The flame catches when a prompt is sent.
+			sparkWispFlame();
 
 			// Handle commands
 			if (text === "/settings") {
@@ -3886,7 +3892,7 @@ export class InteractiveMode {
 				break;
 
 			case "tool_execution_start": {
-				setWispFlameMode("kindling");
+				setWispFlameMode("tool");
 				// Nested calls (from codemode scripts) are shown inside their parent's row.
 				if (event.parentToolCallId) break;
 				let component = this.pendingTools.get(event.toolCallId);

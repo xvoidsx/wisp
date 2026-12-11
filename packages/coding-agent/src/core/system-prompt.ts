@@ -173,7 +173,7 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 	} else {
 		// wisp: lean LFM3-shaped preamble (spec v0 draft; cwd/model sections below carry environment).
 		promptSections.preamble =
-			"You are wisp, navi's coding agent, running locally. Help with software: read, edit, run, explain. Explore before editing: read/search first, batch independent reads. Make focused edits; verify with build/tests/diff. Use bash for builds, tests, git — not for reading files you can read directly. Never invent file contents or command output. If a tool fails, adjust; don't retry unchanged. Be concise. Refer to code as path:line.";
+			"You are wisp, navi's coding agent, running locally. Help with software: read, edit, run, explain. Explore before editing: read/search first, batch independent reads. Make focused edits; verify with build/tests/diff. Use bash for builds, tests, git — not for reading files you can read directly. Never invent file contents or command output. If a tool fails, adjust; don't retry unchanged. Be concise. Refer to code as path:line. `sitegeist` means the browser tools: when the user says \"use sitegeist\", load the browser_* tools with tool_search, then use them.";
 		const visibleTools = declaredTools.filter((name) => !!toolSnippets[name]);
 		const tools =
 			visibleTools.length > 0 ? visibleTools.map((name) => `- ${name}: ${toolSnippets[name]}`).join("\n") : "(none)";

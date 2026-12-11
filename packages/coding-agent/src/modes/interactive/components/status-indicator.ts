@@ -3,7 +3,7 @@ import type { WorkingIndicatorOptions } from "../../../core/extensions/index.ts"
 import { theme } from "../theme/theme.ts";
 import { CountdownTimer } from "./countdown-timer.ts";
 import { keyText } from "./keybinding-hints.ts";
-import { wispFlameFrameForTick } from "./wisp-flame.ts";
+import { wispFlameFrameForTick, wispGlimmerPhrase } from "./wisp-flame.ts";
 
 export type StatusIndicatorKind = "working" | "retry" | "compaction" | "branchSummary";
 
@@ -40,10 +40,22 @@ export class WorkingStatusIndicator extends StatusIndicator {
 	private readonly customColorFn: ((text: string) => string) | undefined;
 	private readonly useFlame: boolean;
 	private flameTicks = 0;
+	// True while the message is wisp's own default verb, which rotates and glimmers.
+	// An extension-set message replaces it verbatim.
+	private readonly verbState = { isDefaultVerb: false };
 
 	constructor(ui: TUI, message: string, indicator?: WorkingIndicatorOptions, colorFn?: (text: string) => string) {
 		const spinnerColorFn = colorFn ?? ((text: string) => theme.fg("accent", text));
-		super("working", ui, spinnerColorFn, colorFn ?? ((text) => theme.fg("muted", text)), message, indicator);
+		const verbState = { isDefaultVerb: indicator === undefined && message === "kindling" };
+		super(
+			"working",
+			ui,
+			spinnerColorFn,
+			(text) => (verbState.isDefaultVerb ? "" : (colorFn ?? ((t: string) => theme.fg("muted", t)))(text)),
+			message,
+			indicator,
+		);
+		this.verbState = verbState;
 		this.customColorFn = colorFn;
 		// An extension-provided indicator wins; otherwise the wisp flame lives beside the message:
 		// kindling flicker while waiting, dancing while text streams, a flare when a tool lands.
@@ -52,13 +64,21 @@ export class WorkingStatusIndicator extends StatusIndicator {
 		if (this.useFlame) this.invalidate();
 	}
 
+	override setMessage(message: string): void {
+		this.verbState.isDefaultVerb = this.useFlame && message === "kindling";
+		super.setMessage(message);
+	}
+
 	protected override getRenderedIndicator(): string {
 		if (!this.useFlame) return super.getRenderedIndicator();
-		const frame = wispFlameFrameForTick(this.flameTicks++);
+		const tick = this.flameTicks++;
+		const frame = wispFlameFrameForTick(tick);
 		// An embedded indicator follows the editor border color; standalone, the flame colors itself.
-		if (this.customColorFn) return this.customColorFn(frame.text);
-		const colored = theme.fg(frame.token, frame.text);
-		return frame.bold ? theme.bold(colored) : colored;
+		const colored = this.customColorFn ? this.customColorFn(frame.text) : theme.fg(frame.token, frame.text);
+		const flame = frame.bold && !this.customColorFn ? theme.bold(colored) : colored;
+		// The default verb rides in the indicator so it can rotate and glimmer per tick;
+		// the message slot renders empty in that case (see constructor).
+		return this.verbState.isDefaultVerb ? `${flame} ${wispGlimmerPhrase(tick)}` : flame;
 	}
 }
 
