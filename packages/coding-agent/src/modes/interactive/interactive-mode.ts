@@ -160,7 +160,7 @@ import { CustomEntryComponent } from "./components/custom-entry.ts";
 import { CustomMessageComponent } from "./components/custom-message.ts";
 import { DynamicBorder } from "./components/dynamic-border.ts";
 import { EarendilAnnouncementComponent } from "./components/earendil-announcement.ts";
-import { playArmin3d, playPiLogo3d, playRadius3d } from "./components/easter-egg-3d.lazy.ts";
+import { playArmin3d, playRadius3d } from "./components/easter-egg-3d.lazy.ts";
 import { ExtensionEditorComponent } from "./components/extension-editor.ts";
 import { ExtensionInputComponent } from "./components/extension-input.ts";
 import { ExtensionSelectorComponent } from "./components/extension-selector.ts";
@@ -197,7 +197,13 @@ import { TreeSelectorComponent } from "./components/tree-selector.ts";
 import { TrustSelectorComponent } from "./components/trust-selector.ts";
 import { UserMessageComponent } from "./components/user-message.ts";
 import { UserMessageSelectorComponent } from "./components/user-message-selector.ts";
-import { wispFlameLines, wispWordmark } from "./components/wisp-flame.ts";
+import {
+	flareWispFlame,
+	setWispFlameMode,
+	startWispShimmer,
+	wispFlameLines,
+	wispWordmark,
+} from "./components/wisp-flame.ts";
 import { editInExternalEditor } from "./external-editor.ts";
 import { refreshModelCatalogs } from "./model-catalog-refresh.ts";
 import { getModelSearchPenalty, getModelSearchText } from "./model-search.ts";
@@ -1237,13 +1243,23 @@ export class InteractiveMode {
 				1,
 				0,
 			);
-			header.onLogoClick = (column, row) => playPiLogo3d(this.renderer, column, row);
+			// Clicking the flame replays its shimmer.
+			header.onLogoClick = () =>
+				startWispShimmer(() => {
+					header.invalidate();
+					this.ui.requestRender();
+				});
 			this.builtInHeader = header;
 
 			// Setup UI layout
 			this.headerContainer.addChild(new Spacer(1));
 			this.headerContainer.addChild(this.builtInHeader);
 			this.headerContainer.addChild(new Spacer(1));
+			// The flame shimmers in on every startup.
+			startWispShimmer(() => {
+				header.invalidate();
+				this.ui.requestRender();
+			});
 		} else {
 			// Minimal header when silenced
 			this.builtInHeader = new Text("", 0, 0);
@@ -1289,8 +1305,7 @@ export class InteractiveMode {
 
 		// Flush the completed startup state before loading the remaining syntax grammars.
 		this.ui.renderNow();
-		// The Pi to Radius morph plays once. It needs fullscreen mode, so other modes leave it for a later start.
-		if (!this.settingsManager.getRadiusIntroShown() && this.playRadius()) this.settingsManager.setRadiusIntroShown();
+		// No Pi/Radius intro in wisp: the flame shimmer is the startup animation. /radius still works.
 		void loadAllHighlightLanguages().then(() => {
 			if (!this.isInitialized) return;
 			this.ui.invalidate();
@@ -3672,6 +3687,7 @@ export class InteractiveMode {
 
 		switch (event.type) {
 			case "agent_start":
+				setWispFlameMode("kindling");
 				this.pendingTools.clear();
 				// Restore main escape handler if retry handler is still active
 				// (retry success event fires later, but we need main handler now)
@@ -3783,6 +3799,12 @@ export class InteractiveMode {
 
 			case "message_update":
 				if (this.streamingComponent && event.message.role === "assistant") {
+					// The flame dances while text streams, kindles while the model thinks.
+					setWispFlameMode(
+						event.message.content.some((content) => content.type === "text" && content.text.length > 0)
+							? "dancing"
+							: "kindling",
+					);
 					this.streamingMessage = event.message;
 					this.streamingComponent.updateContent(this.streamingMessage, true);
 
@@ -3864,6 +3886,7 @@ export class InteractiveMode {
 				break;
 
 			case "tool_execution_start": {
+				setWispFlameMode("kindling");
 				// Nested calls (from codemode scripts) are shown inside their parent's row.
 				if (event.parentToolCallId) break;
 				let component = this.pendingTools.get(event.toolCallId);
@@ -3900,6 +3923,7 @@ export class InteractiveMode {
 			}
 
 			case "tool_execution_end": {
+				flareWispFlame(event.isError);
 				if (event.isError) this.maybeShowInstallChangeWarning();
 				const component = this.pendingTools.get(event.toolCallId);
 				if (component) {
@@ -3911,6 +3935,7 @@ export class InteractiveMode {
 			}
 
 			case "agent_end":
+				setWispFlameMode("idle");
 				if (this.settingsManager.getShowTerminalProgress()) {
 					this.ui.terminal.setProgress(false);
 				}
