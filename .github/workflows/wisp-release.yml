@@ -1,0 +1,162 @@
+name: Wisp Release
+
+# wisp (xvoidsx pi fork) release binaries: linux x64 + arm64 only (v0 scope).
+# Tag scheme: v<version>-wisp.<n>, e.g. v0.1.0-wisp.1. Upstream pi tags
+# (v1.9.1 etc.) must NOT trigger this — hence the -wisp suffix in the glob.
+# NOTE: pushing this file needs the GitHub Contents API (workflow scope);
+# the Git Data API rejects .github/workflows/* with 422.
+#
+# The compiled binary is not standalone: at runtime it resolves package.json
+# (piConfig name/configDir), theme/, assets/ and export-html/ next to the
+# executable (src/config.ts getPackageDir). So each release asset is a
+# tarball containing a wisp/ directory with the binary plus its sibling
+# files, and install.sh extracts that directory and puts a launcher in
+# ~/.local/bin/wisp. Do not "simplify" this to a bare binary asset.
+
+on:
+  push:
+    tags:
+      - 'v*-wisp*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build and release (e.g. v0.1.0-wisp.1)'
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: wisp-release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - linux-x64
+          - linux-arm64
+    env:
+      RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+
+      # Upstream's script: npm ci, package build, bun compile for the one
+      # platform, archive + extracted dir under packages/coding-agent/binaries.
+      # --offline-model-data: build with the model data committed in the repo
+      # instead of refreshing it from the network at release time.
+      - name: Build binary (upstream build-binaries.sh)
+        run: |
+          set -euo pipefail
+          ./scripts/build-binaries.sh \
+            --offline-model-data \
+            --platform "${{ matrix.platform }}" \
+            --out "${GITHUB_WORKSPACE}/binaries"
+
+      # Rebrand the staged pi/ directory to wisp/: binary name, wrapper dir,
+      # archive name. package.json inside already carries piConfig
+      # name=wisp / configDir=.wisp, which is what makes the binary identify
+      # as wisp and use ~/.wisp/agent — fail the release if it does not.
+      - name: Stage wisp release archive
+        run: |
+          set -euo pipefail
+          platform="${{ matrix.platform }}"
+          staged="binaries/${platform}"
+          test -x "${staged}/pi"
+          node -e '
+            const pkg = require("./" + process.argv[1] + "/package.json");
+            if (pkg.piConfig?.name !== "wisp" || pkg.piConfig?.configDir !== ".wisp") {
+              console.error("package.json piConfig must be {name: wisp, configDir: .wisp}, got", pkg.piConfig);
+              process.exit(1);
+            }
+          ' "${staged}"
+          mv "${staged}/pi" "${staged}/wisp"
+          mkdir -p release-assets
+          mv "${staged}" wisp
+          tar -czf "release-assets/wisp-${platform}.tar.gz" wisp
+          rm -rf wisp
+          ls -lh release-assets/
+
+      - name: Smoke-test staged binary (x64 runner only)
+        if: matrix.platform == 'linux-x64'
+        run: |
+          set -euo pipefail
+          mkdir -p smoke
+          tar -xzf release-assets/wisp-linux-x64.tar.gz -C smoke
+          ./smoke/wisp/wisp --version
+          ./smoke/wisp/wisp --help >/dev/null
+
+      - name: Upload archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: wisp-${{ matrix.platform }}
+          path: release-assets/wisp-${{ matrix.platform }}.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - name: Download archives
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: wisp-linux-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          set -euo pipefail
+          cd release-assets
+          test -f wisp-linux-x64.tar.gz
+          test -f wisp-linux-arm64.tar.gz
+          sha256sum wisp-linux-x64.tar.gz wisp-linux-arm64.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd release-assets
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" \
+              wisp-linux-x64.tar.gz wisp-linux-arm64.tar.gz SHA256SUMS --clobber
+          else
+            gh release create "${RELEASE_TAG}" \
+              --verify-tag \
+              --title "wisp ${RELEASE_TAG}" \
+              --notes "wisp ${RELEASE_TAG} — navi's coding harness (pi fork, LFM3-shaped, nightshadeNeon, sitegeist built in).
+
+          Install: \`curl -fsSL https://raw.githubusercontent.com/${GH_REPO}/main/install.sh | sh\`
+
+          Linux x64/arm64. Each tarball contains a \`wisp/\` directory: the binary plus the theme/assets/package.json it resolves next to itself at runtime." \
+              wisp-linux-x64.tar.gz wisp-linux-arm64.tar.gz SHA256SUMS
+          fi
