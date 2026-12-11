@@ -63,13 +63,11 @@ jobs:
 
       # Upstream's script: npm ci, package build, bun compile for the one
       # platform, archive + extracted dir under packages/coding-agent/binaries.
-      # --offline-model-data: build with the model data committed in the repo
       # instead of refreshing it from the network at release time.
       - name: Build binary (upstream build-binaries.sh)
         run: |
           set -euo pipefail
           ./scripts/build-binaries.sh \
-            --offline-model-data \
             --platform "${{ matrix.platform }}" \
             --out "${GITHUB_WORKSPACE}/binaries"
 
