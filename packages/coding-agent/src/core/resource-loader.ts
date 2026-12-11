@@ -740,7 +740,15 @@ export class DefaultResourceLoader implements ResourceLoader {
 			appendSources = discoveredAppendSystemPromptFile ? [discoveredAppendSystemPromptFile] : [];
 		}
 		const baseAppend = appendSources
-			.map((s) => resolvePromptInput(s, "append system prompt"))
+			.map((s) => {
+				const text = resolvePromptInput(s, "append system prompt");
+				// Persona files are capped: a SOUL.md must never eat a small
+				// local model's context window (8KB ≈ 2k tokens worst case).
+				if (text !== undefined && basename(s) === "SOUL.md" && text.length > 8192) {
+					return `${text.slice(0, 8192)}\n\n[SOUL.md truncated at 8KB by wisp]`;
+				}
+				return text;
+			})
 			.filter((s): s is string => s !== undefined);
 		this.appendSystemPrompt = this.appendSystemPromptOverride
 			? this.appendSystemPromptOverride(baseAppend)
@@ -1299,14 +1307,23 @@ export class DefaultResourceLoader implements ResourceLoader {
 	}
 
 	private discoverAppendSystemPromptFile(): string | undefined {
-		const projectPath = join(this.cwd, CONFIG_DIR_NAME, "APPEND_SYSTEM.md");
-		if (this.settingsManager.isProjectTrusted() && existsSync(projectPath)) {
-			return projectPath;
+		// APPEND_SYSTEM.md is the generic mechanism; SOUL.md is the persona
+		// file (navi seeds ~/.wisp/agent/SOUL.md so wisp wakes up as Lain).
+		// APPEND_SYSTEM.md wins when both exist — explicit beats persona.
+		if (this.settingsManager.isProjectTrusted()) {
+			for (const name of ["APPEND_SYSTEM.md", "SOUL.md"]) {
+				const projectPath = join(this.cwd, CONFIG_DIR_NAME, name);
+				if (existsSync(projectPath)) {
+					return projectPath;
+				}
+			}
 		}
 
-		const globalPath = join(this.agentDir, "APPEND_SYSTEM.md");
-		if (existsSync(globalPath)) {
-			return globalPath;
+		for (const name of ["APPEND_SYSTEM.md", "SOUL.md"]) {
+			const globalPath = join(this.agentDir, name);
+			if (existsSync(globalPath)) {
+				return globalPath;
+			}
 		}
 
 		return undefined;

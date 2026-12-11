@@ -696,6 +696,29 @@ Project skill content`,
 			expect(loader.getAppendSystemPromptSources()).toEqual([{ path: appendSystemPromptPath }]);
 		});
 
+		it("discovers global SOUL.md as persona append prompt", async () => {
+			const soulPath = join(agentDir, "SOUL.md");
+			writeFileSync(soulPath, "I am Lain.");
+
+			const loader = new DefaultResourceLoader({ cwd, agentDir });
+			await loader.reload();
+
+			expect(loader.getAppendSystemPrompt()).toEqual(["I am Lain."]);
+			expect(loader.getAppendSystemPromptSources()).toEqual([{ path: soulPath }]);
+		});
+
+		it("prefers APPEND_SYSTEM.md over SOUL.md and caps SOUL.md at 8KB", async () => {
+			writeFileSync(join(agentDir, "SOUL.md"), "x".repeat(9000));
+			const loader = new DefaultResourceLoader({ cwd, agentDir });
+			await loader.reload();
+			expect(loader.getAppendSystemPrompt()[0]).toContain("[SOUL.md truncated at 8KB by wisp]");
+
+			writeFileSync(join(agentDir, "APPEND_SYSTEM.md"), "Explicit wins.");
+			const loader2 = new DefaultResourceLoader({ cwd, agentDir });
+			await loader2.reload();
+			expect(loader2.getAppendSystemPrompt()).toEqual(["Explicit wins."]);
+		});
+
 		it("does not expose literal append system prompt text as a source", async () => {
 			const loader = new DefaultResourceLoader({ cwd, agentDir, appendSystemPrompt: ["Literal append prompt."] });
 			await loader.reload();
