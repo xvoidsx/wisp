@@ -27,6 +27,7 @@ import {
 	type WarningSettings,
 } from "../../../core/settings-manager.ts";
 import {
+	DEFAULT_THEME_NAME,
 	getSettingsListTheme,
 	parseAutoThemeSetting,
 	SYSTEM_THEME_NAME,
@@ -244,18 +245,27 @@ function themeItems(availableThemes: string[], currentTheme: string): SelectItem
 	return availableThemes.map((name) => ({
 		value: name,
 		label: `${name === currentTheme ? "✓ " : "  "}${name}`,
-		...(name === SYSTEM_THEME_NAME ? { description: "Theme created from your terminal's colors" } : {}),
+		...(name === SYSTEM_THEME_NAME
+			? { description: "Theme created from your terminal's colors" }
+			: name === DEFAULT_THEME_NAME
+				? { description: "wisp default — navi nightshadeNeon" }
+				: {}),
 	}));
 }
 
 const AUTOMATIC_THEME_VALUE = "/";
 
-/** The system theme comes first, then automatic mode, then the remaining themes. */
+/** The wisp default comes first, then the system theme, automatic mode, and the remaining themes. */
 function singleModeThemeItems(availableThemes: string[], currentTheme: string): SelectItem[] {
 	const items = themeItems(availableThemes, currentTheme);
-	const systemIndex = items.findIndex((item) => item.value === SYSTEM_THEME_NAME);
-	const system = systemIndex === -1 ? [] : items.splice(systemIndex, 1);
+	const hoist = (name: string) => {
+		const index = items.findIndex((item) => item.value === name);
+		return index === -1 ? [] : items.splice(index, 1);
+	};
+	const defaultTheme = hoist(DEFAULT_THEME_NAME);
+	const system = hoist(SYSTEM_THEME_NAME);
 	return [
+		...defaultTheme,
 		...system,
 		{
 			value: AUTOMATIC_THEME_VALUE,
@@ -280,7 +290,7 @@ function defaultAutomaticThemes(
 	if (autoTheme) return autoTheme;
 
 	const currentFixedTheme = currentThemeSetting.includes("/") ? undefined : currentThemeSetting;
-	const themeName = preferredTheme(availableThemes, currentFixedTheme, SYSTEM_THEME_NAME);
+	const themeName = preferredTheme(availableThemes, currentFixedTheme, DEFAULT_THEME_NAME);
 	return { lightTheme: themeName, darkTheme: themeName };
 }
 
@@ -318,7 +328,7 @@ class ThemeSubmenu extends Container {
 		this.singleTheme = preferredTheme(
 			availableThemes,
 			fixedTheme ?? (autoTheme ? this.getActiveAutomaticTheme() : undefined),
-			SYSTEM_THEME_NAME,
+			DEFAULT_THEME_NAME,
 		);
 
 		if (this.mode === "automatic") {

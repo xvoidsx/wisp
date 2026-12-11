@@ -75,7 +75,18 @@ describe("InteractiveThemeController", () => {
 		expect(flushSettings).not.toHaveBeenCalled();
 	});
 
-	it("applies the theme immediately and lets startup wait for the colors", async () => {
+	it("defaults to nightshadeNeon without a theme setting", async () => {
+		const { ui } = createUi();
+		const controller = createController(ui, () => SettingsManager.inMemory());
+		controller.applyFromSettings();
+		await flush();
+
+		expect(theme.name).toBe("nightshadeNeon");
+		expect(controller.getThemeSelection()).toBe("nightshadeNeon");
+		expect(theme.getFgAnsi("accent")).toMatch(/^\x1b\[38;/);
+	});
+
+	it("applies the system theme immediately and lets startup wait for the colors", async () => {
 		const { ui, queryTerminalColors } = createUi();
 		let answer: (colors: TerminalColors) => void = () => {};
 		queryTerminalColors.mockReturnValue(
@@ -83,7 +94,7 @@ describe("InteractiveThemeController", () => {
 				answer = resolve;
 			}),
 		);
-		const controller = createController(ui, () => SettingsManager.inMemory());
+		const controller = createController(ui, () => SettingsManager.inMemory(), "system");
 		controller.applyFromSettings();
 
 		// Grayscale until the terminal answers.
@@ -102,7 +113,7 @@ describe("InteractiveThemeController", () => {
 			lateReply = options.onLateReply!;
 			return {};
 		});
-		const controller = createController(ui, () => SettingsManager.inMemory());
+		const controller = createController(ui, () => SettingsManager.inMemory(), "system");
 		controller.applyFromSettings();
 		await flush();
 		expect(theme.getFgAnsi("error")).toBe("\x1b[38;5;1m");
@@ -130,7 +141,7 @@ describe("InteractiveThemeController", () => {
 	it("uses the reported scheme for the system theme when the terminal reports no colors", async () => {
 		vi.stubEnv("COLORFGBG", "");
 		const { ui, emitTerminalColorScheme } = createUi();
-		const controller = createController(ui, () => SettingsManager.inMemory());
+		const controller = createController(ui, () => SettingsManager.inMemory(), "system");
 		controller.applyFromSettings();
 		await flush();
 		expect(theme.appearance).toBe("dark");

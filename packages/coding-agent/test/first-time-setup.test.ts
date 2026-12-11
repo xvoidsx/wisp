@@ -11,7 +11,7 @@ import {
 	FirstTimeSetupComponent,
 	type FirstTimeSetupResult,
 } from "../src/modes/interactive/components/first-time-setup.ts";
-import { piLogoLines, piWordmark, supportsPiLogo } from "../src/modes/interactive/components/pi-logo.ts";
+import { wispFlameLines } from "../src/modes/interactive/components/wisp-flame.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
 describe("shouldRunFirstTimeSetup", () => {
@@ -41,8 +41,10 @@ describe("shouldRunFirstTimeSetup", () => {
 		}
 	});
 
-	it("returns true when experimental, default agent dir, and no settings.json", () => {
-		expect(shouldRunFirstTimeSetup(settingsPath)).toBe(true);
+	it("returns false for wisp, which is not the official pi distribution", () => {
+		// pi's analytics opt-in setup only runs for the official distribution;
+		// wisp (piConfig name/configDir) never prompts for analytics.
+		expect(shouldRunFirstTimeSetup(settingsPath)).toBe(false);
 	});
 
 	it("returns false when experimental features are disabled", () => {
@@ -108,14 +110,14 @@ describe("FirstTimeSetupComponent", () => {
 		setKeybindings(KeybindingsManager.create());
 	});
 
-	it("renders the colored pi logo and analytics opt-in without a theme picker", () => {
+	it("renders the colored wisp flame and analytics opt-in without a theme picker", () => {
 		const component = new FirstTimeSetupComponent({
 			onSubmit: vi.fn(),
 			onCancel: vi.fn(),
 		});
 
 		const output = component.render(80).join("\n");
-		const expectedLogoLines = supportsPiLogo() ? piLogoLines() : [piWordmark()];
+		const expectedLogoLines = wispFlameLines();
 
 		for (const line of expectedLogoLines) {
 			expect(output).toContain(line);

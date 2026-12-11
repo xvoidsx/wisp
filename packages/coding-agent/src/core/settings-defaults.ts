@@ -6,13 +6,14 @@ export const SETTINGS_DEFAULTS = {
 	sessionShareDestination: "auto",
 	steeringMode: "one-at-a-time",
 	followUpMode: "one-at-a-time",
+	// wisp: compaction tuned for a 32k context window (upstream reserves half of it).
 	compaction: {
 		enabled: true,
-		reserveTokens: 16384,
-		keepRecentTokens: 20000,
+		reserveTokens: 4096,
+		keepRecentTokens: 8000,
 	},
 	branchSummary: {
-		reserveTokens: 16384,
+		reserveTokens: 4096,
 		skipPrompt: false,
 	},
 	retry: {

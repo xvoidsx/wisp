@@ -761,11 +761,13 @@ describe("SettingsManager", () => {
 		it("applies project modifiers to the built-in defaults without a global setting", () => {
 			writeFileSync(join(projectDir, ".pi", "settings.json"), JSON.stringify({ defaultTools: ["+codemode"] }));
 
+			// wisp: tool_search is in the built-in defaults.
 			expect(SettingsManager.create(projectDir, agentDir).getDefaultTools()).toEqual([
 				"read",
 				"bash",
 				"edit",
 				"write",
+				"tool_search",
 				"codemode",
 			]);
 		});

@@ -3,7 +3,8 @@ import { InMemorySettingsStorage, SettingsManager } from "../src/core/settings-m
 
 const model = { provider: "provider", id: "family/model" };
 const modelKey = "provider/family/model";
-const defaults = { enabled: true, reserveTokens: 16384, keepRecentTokens: 20000 };
+// wisp: 32k-context compaction defaults.
+const defaults = { enabled: true, reserveTokens: 4096, keepRecentTokens: 8000 };
 
 // Regression coverage for #8133.
 describe("compaction model overrides", () => {

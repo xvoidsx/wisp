@@ -249,7 +249,9 @@ export class ModelRuntime implements Models {
 			modelsPath,
 			modelsStore,
 			providers,
-			process.env.PI_OFFLINE === undefined,
+			// wisp: no phone-home by default. Remote model-catalog refresh (pi.dev) is
+			// opt-in via PI_REMOTE_CATALOG=1; PI_OFFLINE still forces it off.
+			process.env.PI_REMOTE_CATALOG === "1" && process.env.PI_OFFLINE === undefined,
 		);
 		runtime.configureRadiusProviders();
 		runtime.rebuildProviders();

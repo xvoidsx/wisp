@@ -234,6 +234,8 @@ async function refreshProviderCatalog(
 	};
 	try {
 		const result = await modelRuntime.refresh({
+			// wisp: explicit login refreshes over the network even though automatic catalog refresh is opt-in.
+			allowNetwork: true,
 			providers: [provider.id],
 			signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
 		});

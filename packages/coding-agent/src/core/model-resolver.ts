@@ -15,6 +15,12 @@ import { isValidThinkingLevel } from "../cli/args.ts";
 import { DEFAULT_THINKING_LEVEL } from "./defaults.ts";
 import type { ModelRuntime } from "./model-runtime.ts";
 
+/**
+ * wisp: local-first default. When this model is configured (models.json ollama provider,
+ * see WISP-DEFAULTS.md) it wins initial selection over every cloud default below.
+ */
+export const WISP_DEFAULT_MODEL = { provider: "ollama", id: "xvoidsx-lfm3:1.7b-32k" } as const;
+
 /** Default chat model IDs for providers with built-in chat models. */
 export const defaultModelPerProvider: Partial<Record<KnownProvider, string>> = {
 	"amazon-bedrock": "us.anthropic.claude-opus-5-5",
@@ -589,6 +595,14 @@ export async function findInitialModel(options: {
 	const availableModels = [...modelRuntime.getAvailableSnapshot()];
 
 	if (availableModels.length > 0) {
+		// wisp: the local Ollama preset beats cloud defaults when configured.
+		const wispDefault = availableModels.find(
+			(m) => m.provider === WISP_DEFAULT_MODEL.provider && m.id === WISP_DEFAULT_MODEL.id,
+		);
+		if (wispDefault) {
+			return { model: wispDefault, thinkingLevel: DEFAULT_THINKING_LEVEL, fallbackMessage: undefined };
+		}
+
 		// Try to find a default model from known providers
 		for (const provider of Object.keys(defaultModelPerProvider) as KnownProvider[]) {
 			const defaultId = defaultModelPerProvider[provider];

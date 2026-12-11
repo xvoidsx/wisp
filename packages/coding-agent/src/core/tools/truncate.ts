@@ -2,14 +2,15 @@
  * Shared truncation utilities for tool outputs.
  *
  * Truncation is based on two independent limits - whichever is hit first wins:
- * - Line limit (default: 2000 lines)
- * - Byte limit (default: 50KB)
+ * - Line limit (default: 1000 lines)
+ * - Byte limit (default: 12KB, ~3k tokens)
  *
  * Never returns partial lines (except bash tail truncation edge case).
  */
 
-export const DEFAULT_MAX_LINES = 2000;
-export const DEFAULT_MAX_BYTES = 50 * 1024; // 50KB
+// wisp: caps sized for a 32k context window (upstream: 2000 lines / 50KB).
+export const DEFAULT_MAX_LINES = 1000;
+export const DEFAULT_MAX_BYTES = 12 * 1024; // 12KB
 export const GREP_MAX_LINE_LENGTH = 500; // Max chars per grep match line
 
 export interface TruncationResult {
@@ -38,9 +39,9 @@ export interface TruncationResult {
 }
 
 export interface TruncationOptions {
-	/** Maximum number of lines (default: 2000) */
+	/** Maximum number of lines (default: 1000) */
 	maxLines?: number;
-	/** Maximum number of bytes (default: 50KB) */
+	/** Maximum number of bytes (default: 12KB) */
 	maxBytes?: number;
 }
 

@@ -318,7 +318,7 @@ export async function generateBranchSummary(
 		thinkingLevel,
 		customInstructions,
 		replaceInstructions,
-		reserveTokens = 16384,
+		reserveTokens = 4096, // wisp: 32k-context default
 		streamFn,
 		retry,
 		callbacks,

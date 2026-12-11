@@ -134,7 +134,8 @@ function lines(count: number, make: (i: number) => string): string {
 	return Array.from({ length: count }, (_, i) => make(i)).join("\n");
 }
 
-const FIFTY_KB_OF_LINES = `${lines(512, () => "y".repeat(99))}y`;
+// Exactly DEFAULT_MAX_BYTES (12KB) of lines.
+const CAP_OF_LINES = `${lines(122, () => "y".repeat(99))}${"y".repeat(89)}`;
 
 // Inputs around the boundaries the notices and truncation depend on.
 const TEXT_CASES: Record<string, string> = {
@@ -146,12 +147,12 @@ const TEXT_CASES: Record<string, string> = {
 	"2001 lines": lines(2001, (i) => `line ${i}`),
 	// truncateHead drops a trailing empty line: the empty line at the line cap must not end the stored lines.
 	"2001 lines, an empty line and more": `${lines(2001, (i) => `line ${i}`)}\n\nmore`,
-	"first line over 50KB": `${"é".repeat(DEFAULT_MAX_BYTES / 2 + 1)}\nsecond`,
-	"line over 50KB after short lines": `a\nb\n${"z".repeat(60 * 1024)}\nc`,
-	// 50KB + 1 byte: truncated, yet every line fits, so truncateHead reports truncatedBy "lines".
-	"exactly 50KB and a trailing newline": `${FIFTY_KB_OF_LINES}\n`,
-	"exactly 50KB, an empty line and more": `${FIFTY_KB_OF_LINES}\n\nmore`,
-	"multi-byte characters over 50KB": lines(700, (i) => `${i} ${"€😀".repeat(13)}`),
+	"first line over the byte cap": `${"é".repeat(DEFAULT_MAX_BYTES / 2 + 1)}\nsecond`,
+	"line over the byte cap after short lines": `a\nb\n${"z".repeat(60 * 1024)}\nc`,
+	// Cap + 1 byte: truncated, yet every line fits, so truncateHead reports truncatedBy "lines".
+	"exactly at the byte cap and a trailing newline": `${CAP_OF_LINES}\n`,
+	"exactly at the byte cap, an empty line and more": `${CAP_OF_LINES}\n\nmore`,
+	"multi-byte characters over the byte cap": lines(700, (i) => `${i} ${"€😀".repeat(13)}`),
 };
 
 describe("read tool streaming", () => {
@@ -317,7 +318,7 @@ describe("read tool streaming", () => {
 			{ encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] },
 		);
 		expect(output).toBe(
-			`[Line 1 is 200.0MB, exceeds 50.0KB limit. Use bash: sed -n '1p' big.log | head -c ${DEFAULT_MAX_BYTES}]`,
+			`[Line 1 is 200.0MB, exceeds 12.0KB limit. Use bash: sed -n '1p' big.log | head -c ${DEFAULT_MAX_BYTES}]`,
 		);
 	});
 

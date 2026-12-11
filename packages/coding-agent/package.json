@@ -1,13 +1,14 @@
 {
 	"name": "@earendil-works/pi-coding-agent",
 	"version": "1.9.1",
-	"description": "Coding agent CLI with read, bash, edit, write tools and session management",
+	"description": "wisp — navi's coding agent (pi fork) with read, bash, edit, write tools, session management, and the nightshadeNeon theme",
 	"type": "module",
 	"piConfig": {
-		"configDir": ".pi"
+		"name": "wisp",
+		"configDir": ".wisp"
 	},
 	"bin": {
-		"pi": "dist/bundle/cli.js"
+		"wisp": "dist/bundle/cli.js"
 	},
 	"main": "./dist/index.js",
 	"types": "./dist/index.d.ts",
@@ -83,13 +84,15 @@
 		"llm",
 		"cli",
 		"tui",
-		"agent"
+		"agent",
+		"wisp",
+		"navi"
 	],
 	"author": "Mario Zechner",
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/earendil-works/pi.git",
+		"url": "git+https://github.com/xvoidsx/wisp.git",
 		"directory": "packages/coding-agent"
 	},
 	"engines": {

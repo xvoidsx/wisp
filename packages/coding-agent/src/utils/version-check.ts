@@ -95,7 +95,9 @@ export async function getLatestPiVersion(
 }
 
 export async function checkForNewPiVersion(currentVersion: string): Promise<LatestPiRelease | undefined> {
-	if (process.env.PI_SKIP_VERSION_CHECK) return undefined;
+	// wisp: no phone-home by default; automatic version check is opt-in (PI_VERSION_CHECK=1).
+	// Explicit update commands use getLatestPiRelease directly and are unaffected.
+	if (process.env.PI_SKIP_VERSION_CHECK || process.env.PI_VERSION_CHECK !== "1") return undefined;
 
 	try {
 		const latestRelease = await getLatestPiRelease(currentVersion);

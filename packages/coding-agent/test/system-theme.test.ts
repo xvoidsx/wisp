@@ -118,8 +118,8 @@ describe("generateSystemThemeColors", () => {
 });
 
 describe("system theme", () => {
-	it("is listed first, has no export colors, and is generated from the terminal colors", () => {
-		expect(getAvailableThemes()[0]).toBe("system");
+	it("is listed after the wisp default, has no export colors, and is generated from the terminal colors", () => {
+		expect(getAvailableThemes().slice(0, 2)).toEqual(["nightshadeNeon", "system"]);
 		expect(getThemeExportColors("system")).toEqual({});
 
 		setTerminalColors(DRACULA);

@@ -3,6 +3,7 @@ import type { WorkingIndicatorOptions } from "../../../core/extensions/index.ts"
 import { theme } from "../theme/theme.ts";
 import { CountdownTimer } from "./countdown-timer.ts";
 import { keyText } from "./keybinding-hints.ts";
+import { WISP_FLAME_FRAMES } from "./wisp-flame.ts";
 
 export type StatusIndicatorKind = "working" | "retry" | "compaction" | "branchSummary";
 
@@ -36,15 +37,25 @@ export class StatusIndicator extends Loader {
 }
 
 export class WorkingStatusIndicator extends StatusIndicator {
+	private readonly flameColorFn: (text: string) => string;
+	private readonly useFlame: boolean;
+	private flameTicks = 0;
+
 	constructor(ui: TUI, message: string, indicator?: WorkingIndicatorOptions, colorFn?: (text: string) => string) {
-		super(
-			"working",
-			ui,
-			colorFn ?? ((text) => theme.fg("accent", text)),
-			colorFn ?? ((text) => theme.fg("muted", text)),
-			message,
-			indicator,
-		);
+		const spinnerColorFn = colorFn ?? ((text: string) => theme.fg("accent", text));
+		super("working", ui, spinnerColorFn, colorFn ?? ((text) => theme.fg("muted", text)), message, indicator);
+		this.flameColorFn = spinnerColorFn;
+		// An extension-provided indicator wins; otherwise the wisp flame flickers beside the message.
+		this.useFlame = indicator === undefined;
+		// The Loader constructor rendered once before these fields existed; render again with the flame.
+		if (this.useFlame) this.invalidate();
+	}
+
+	protected override getRenderedIndicator(): string {
+		if (!this.useFlame) return super.getRenderedIndicator();
+		// The Loader ticks every 80 ms; advance the flame every third tick for a slow flicker.
+		const frame = WISP_FLAME_FRAMES[Math.floor(this.flameTicks++ / 3) % WISP_FLAME_FRAMES.length] ?? "";
+		return this.flameColorFn(frame);
 	}
 }
 

@@ -171,20 +171,16 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 	if (customPrompt) {
 		promptSections.preamble = customPrompt;
 	} else {
+		// wisp: lean LFM3-shaped preamble (spec v0 draft; cwd/model sections below carry environment).
 		promptSections.preamble =
-			"You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.";
+			"You are wisp, navi's coding agent, running locally. Help with software: read, edit, run, explain. Explore before editing: read/search first, batch independent reads. Make focused edits; verify with build/tests/diff. Use bash for builds, tests, git — not for reading files you can read directly. Never invent file contents or command output. If a tool fails, adjust; don't retry unchanged. Be concise. Refer to code as path:line.";
 		const visibleTools = declaredTools.filter((name) => !!toolSnippets[name]);
 		const tools =
 			visibleTools.length > 0 ? visibleTools.map((name) => `- ${name}: ${toolSnippets[name]}`).join("\n") : "(none)";
 		promptSections.tools = `${tools}\n\nAdditional tools may be available.`;
 		promptSections.rules = buildRules(declaredTools, toolGuidelines, promptGuidelines);
-		promptSections.docs = `Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
-- Main documentation: ${getReadmePath()}
-- Additional docs: ${getDocsPath()}
-- Examples: ${getExamplesPath()} (extensions, custom tools, SDK)
-- When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
-- When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
-- Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.`;
+		// wisp: docs pointer trimmed to paths (upstream topic index cost ~150 tokens every request).
+		promptSections.docs = `Harness documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, or skills): ${getReadmePath()} and ${getDocsPath()} (resolve docs/... there, not in cwd); examples in ${getExamplesPath()}. Before implementing harness changes, read the relevant docs and examples in full.`;
 	}
 
 	if (appendSystemPrompt) promptSections.addendum = appendSystemPrompt;

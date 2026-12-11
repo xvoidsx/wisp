@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- wisp: the navi nightshadeNeon theme is built in and is the default theme on first run (system, dark, and light remain selectable)
+- wisp: ASCII flame mascot in the startup header and first-time setup, flickering beside the "kindling" working indicator
+
+### Changed
+
+- wisp: rebranded from pi via `piConfig` — the command is `wisp` (no `pi` alias) and config lives in `~/.wisp/agent/`; package version stays at the upstream lockstep version
+
 ### Fixed
 
 - Fixed llama.cpp thinking levels: models whose chat template reports reasoning effort levels (llama.cpp's `chat_template_caps.reasoning_effort_levels`, such as Qwen3.8 with `low`, `medium`, `xhigh`) now offer exactly those levels and send them as `reasoning_effort`, instead of only off and medium with the template's default effort; sleeping models keep their thinking levels, and unloaded models keep the levels a refresh found while they ran ([#10702](https://github.com/earendil-works/pi/issues/10702))

@@ -83,8 +83,13 @@ function deepMergeObjects(base: Record<string, unknown>, overrides: Record<strin
 	return result;
 }
 
-/** Tools enabled at startup when `defaultTools` does not change them. */
-export const DEFAULT_TOOL_NAMES: readonly string[] = ["read", "bash", "edit", "write"];
+/**
+ * Tools enabled at startup when `defaultTools` does not change them.
+ * wisp: `tool_search` is active by default so deferred tools (sitegeist browser
+ * tools, MCP) are reachable out of the gate; it costs one small tool declaration.
+ * Opt out with `"defaultTools": ["-tool_search"]` in settings.json.
+ */
+export const DEFAULT_TOOL_NAMES: readonly string[] = ["read", "bash", "edit", "write", "tool_search"];
 
 /** Whether a tool selection entry is a `+name` or `-name` modifier. */
 export function isToolModifier(entry: unknown): boolean {

@@ -117,14 +117,14 @@ describe("Coding Agent Tools", () => {
 			const output = getTextOutput(result);
 
 			expect(output).toContain("Line 1");
-			expect(output).toContain("Line 2000");
-			expect(output).not.toContain("Line 2001");
-			expect(output).toContain("[Showing lines 1-2000 of 2500. Use offset=2001 to continue.]");
+			expect(output).toContain("Line 1000");
+			expect(output).not.toContain("Line 1001");
+			expect(output).toContain("[Showing lines 1-1000 of 2500. Use offset=1001 to continue.]");
 		});
 
 		it("should truncate when byte limit exceeded", async () => {
 			const testFile = join(testDir, "large-bytes.txt");
-			// Create file that exceeds 50KB byte limit but has fewer than 2000 lines
+			// Create file that exceeds 12KB byte limit but has fewer than 1000 lines
 			const lines = Array.from({ length: 500 }, (_, i) => `Line ${i + 1}: ${"x".repeat(200)}`);
 			writeFileSync(testFile, lines.join("\n"));
 
@@ -205,7 +205,7 @@ describe("Coding Agent Tools", () => {
 			expect(result.details?.truncation?.truncated).toBe(true);
 			expect(result.details?.truncation?.truncatedBy).toBe("lines");
 			expect(result.details?.truncation?.totalLines).toBe(2500);
-			expect(result.details?.truncation?.outputLines).toBe(2000);
+			expect(result.details?.truncation?.outputLines).toBe(1000);
 		});
 
 		it("should detect image MIME type from file magic (not extension)", async () => {
@@ -568,7 +568,7 @@ describe("Coding Agent Tools", () => {
 		});
 
 		it("should return up to 1 MiB of output in structured content", async () => {
-			// 3000 lines exceed the model-facing 2000 line limit but not 1 MiB.
+			// 3000 lines exceed the model-facing 1000 line limit but not 1 MiB.
 			const medium = await bashTool.execute("test-call-9d", { command: "seq 1 3000" });
 			expect(getTextOutput(medium)).not.toContain("\n1\n2\n");
 			expect(medium.details?.truncation?.truncated).toBe(true);
@@ -821,7 +821,7 @@ describe("Coding Agent Tools", () => {
 		it("should not count a trailing newline as an extra truncated bash output line", async () => {
 			const operations: BashOperations = {
 				exec: async (_command, _cwd, { onData }) => {
-					for (let i = 1; i <= 4000; i++) {
+					for (let i = 1; i <= 1200; i++) {
 						onData(Buffer.from(`line-${String(i).padStart(4, "0")}\n`, "utf-8"));
 					}
 					return { exitCode: 0 };
@@ -832,12 +832,12 @@ describe("Coding Agent Tools", () => {
 			const result = await bash.execute("test-call-trailing-newline-line-count", { command: "many-lines" });
 			const output = getTextOutput(result);
 
-			expect(result.details?.truncation?.totalLines).toBe(4000);
-			expect(result.details?.truncation?.outputLines).toBe(2000);
-			expect(output).toContain("line-2001");
-			expect(output).toContain("line-4000");
-			expect(output).toMatch(/\[Showing lines 2001-4000 of 4000\. Full output: /);
-			expect(output).not.toContain("4001");
+			expect(result.details?.truncation?.totalLines).toBe(1200);
+			expect(result.details?.truncation?.outputLines).toBe(1000);
+			expect(output).toContain("line-0201");
+			expect(output).toContain("line-1200");
+			expect(output).toMatch(/\[Showing lines 201-1200 of 1200\. Full output: /);
+			expect(output).not.toContain("1201");
 		});
 
 		// #12062: a short line followed by one line far past the limit returned no output at all.
@@ -857,7 +857,7 @@ describe("Coding Agent Tools", () => {
 
 			expect(result.details?.truncation?.lastLinePartial).toBe(true);
 			expect(output).toContain("yyyyEND");
-			expect(output).toMatch(/\[Showing last 50\.0KB of line 2 /);
+			expect(output).toMatch(/\[Showing last 12\.0KB of line 2 /);
 		});
 
 		// #12350: an over-long line followed by a blank line returned "(no output)".
@@ -881,7 +881,7 @@ describe("Coding Agent Tools", () => {
 
 			expect(result.details?.truncation?.lastLinePartial).toBe(true);
 			expect(output).toMatch(/^y+END\r?\n/);
-			expect(output).toMatch(/\[Showing last 50\.0KB of line 2 /);
+			expect(output).toMatch(/\[Showing last 12\.0KB of line 2 /);
 		});
 
 		it("should decode UTF-8 characters split across output chunks", async () => {
@@ -1056,7 +1056,7 @@ describe("Coding Agent Tools", () => {
 
 			const output = getTextOutput(result);
 			expect(output).toContain("150 matches limit reached");
-			expect(output).toContain("50.0KB limit reached");
+			expect(output).toContain("12.0KB limit reached");
 			expect(result.details?.matchLimitReached).toBe(150);
 			expect(result.details?.truncation?.totalLines).toBe(150);
 		});
@@ -1064,8 +1064,8 @@ describe("Coding Agent Tools", () => {
 		// https://github.com/earendil-works/pi/issues/9276
 		it("should report truncation when stored output ends exactly at the byte cap", async () => {
 			const testFile = join(testDir, "x");
-			// 103 rows of 500 bytes plus one of 12 bytes, with newlines, join to exactly 50KB; one more match follows.
-			writeFileSync(testFile, [...Array(103).fill("x".repeat(490)), "x".repeat(7), "extra x"].join("\n"));
+			// 24 rows of 490 bytes plus one of 363, with prefixes and newlines, join to exactly 12KB; one more match follows.
+			writeFileSync(testFile, [...Array(24).fill("x".repeat(490)), "x".repeat(363), "extra x"].join("\n"));
 
 			const result = await grepTool.execute("test-call-byte-cap-boundary", {
 				pattern: "x",
@@ -1073,8 +1073,8 @@ describe("Coding Agent Tools", () => {
 				limit: 1000,
 			});
 
-			expect(getTextOutput(result)).toContain("[50.0KB limit reached]");
-			expect(result.details?.truncation?.totalLines).toBe(105);
+			expect(getTextOutput(result)).toContain("[12.0KB limit reached]");
+			expect(result.details?.truncation?.totalLines).toBe(26);
 		});
 
 		// https://github.com/earendil-works/pi/issues/9276
@@ -1369,7 +1369,7 @@ describe("Coding Agent Tools", () => {
 			expect(result.details?.truncation).toEqual({ ...expected, content: result.details?.truncation?.content });
 			expect(result.details?.truncation?.content.split("\n")).toHaveLength(expected.outputLines);
 			expect(result.details?.resultLimitReached).toBeUndefined();
-			expect(getTextOutput(result)).toMatch(/\n\n\[50\.0KB limit reached\]$/);
+			expect(getTextOutput(result)).toMatch(/\n\n\[12\.0KB limit reached\]$/);
 		});
 
 		it("should ask custom glob operations for one result past the limit", async () => {

@@ -123,10 +123,11 @@ export interface CompactionSettings {
 	keepRecentTokens: number;
 }
 
+// wisp: 32k-context defaults; keep in sync with settings-defaults.ts.
 export const DEFAULT_COMPACTION_SETTINGS: CompactionSettings = {
 	enabled: true,
-	reserveTokens: 16384,
-	keepRecentTokens: 20000,
+	reserveTokens: 4096,
+	keepRecentTokens: 8000,
 };
 
 // ============================================================================

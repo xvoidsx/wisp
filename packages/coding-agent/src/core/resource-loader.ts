@@ -259,6 +259,40 @@ function findShadowedContextFile(cwd: string): string | undefined {
 	return worktreeContextFile ? join(mainRepoRoot, basename(worktreeContextFile.path)) : undefined;
 }
 
+/** wisp: total byte budget for injected context files (AGENTS.md etc.) in the system prompt. */
+export const CONTEXT_FILES_MAX_BYTES = 8 * 1024;
+
+/**
+ * Cap total context-file content at CONTEXT_FILES_MAX_BYTES so a large AGENTS.md cannot
+ * dominate prefill on small local models. The file nearest cwd (last) keeps priority;
+ * truncated files carry a note telling the model where the full text lives.
+ */
+export function capContextFiles(
+	contextFiles: Array<{ path: string; content: string }>,
+	maxBytes: number = CONTEXT_FILES_MAX_BYTES,
+): Array<{ path: string; content: string }> {
+	const totalBytes = contextFiles.reduce((sum, file) => sum + Buffer.byteLength(file.content, "utf-8"), 0);
+	if (totalBytes <= maxBytes) return contextFiles;
+	let remaining = maxBytes;
+	const capped = new Array<{ path: string; content: string }>(contextFiles.length);
+	for (let i = contextFiles.length - 1; i >= 0; i--) {
+		const { path, content } = contextFiles[i];
+		const bytes = Buffer.from(content, "utf-8");
+		if (bytes.length <= remaining) {
+			capped[i] = { path, content };
+			remaining -= bytes.length;
+		} else {
+			const kept = remaining > 0 ? new TextDecoder().decode(bytes.subarray(0, remaining)) : "";
+			capped[i] = {
+				path,
+				content: `${kept}\n[wisp: context truncated to fit the ${maxBytes / 1024}KB injection cap (${bytes.length} bytes total); read ${path} directly for the rest]`,
+			};
+			remaining = 0;
+		}
+	}
+	return capped;
+}
+
 export function loadProjectContextFiles(options: {
 	cwd: string;
 	agentDir: string;
@@ -300,7 +334,7 @@ export function loadProjectContextFiles(options: {
 
 	contextFiles.push(...ancestorContextFiles);
 
-	return contextFiles;
+	return capContextFiles(contextFiles);
 }
 
 export interface DefaultResourceLoaderOptions {

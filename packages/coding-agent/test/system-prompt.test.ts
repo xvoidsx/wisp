@@ -48,9 +48,8 @@ describe("buildSystemPrompt", () => {
 				skills: [],
 			});
 
-			expect(defaultPrompt.startsWith("You are a coding assistant running inside pi, a coding agent harness.")).toBe(
-				true,
-			);
+			// wisp: lean LFM3-shaped preamble.
+			expect(defaultPrompt.startsWith("You are wisp, navi's coding agent, running locally.")).toBe(true);
 			expect(customPrompt.startsWith("You are Exact.\n\n<cwd>")).toBe(true);
 		});
 
@@ -128,20 +127,17 @@ describe("buildSystemPrompt", () => {
 			expect(prompt).toContain(expected);
 		});
 
-		test("instructs models to resolve pi docs and examples under absolute base paths", () => {
+		test("points at harness docs under absolute base paths", () => {
+			// wisp: docs section trimmed to paths; topic index dropped for token budget.
 			const prompt = buildSystemPrompt({
 				contextFiles: [],
 				skills: [],
 				cwd: process.cwd(),
 			});
 
-			expect(prompt).toContain(
-				"- When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory",
-			);
-			expect(prompt).toContain("environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md)");
-			expect(prompt).toContain(
-				"Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.",
-			);
+			expect(prompt).toContain("Harness documentation (read only when the user asks about the harness itself");
+			expect(prompt).toContain("resolve docs/... there, not in cwd");
+			expect(prompt).toContain("Before implementing harness changes, read the relevant docs and examples in full.");
 		});
 	});
 

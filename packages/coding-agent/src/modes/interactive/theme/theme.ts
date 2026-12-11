@@ -40,6 +40,9 @@ import {
 
 export { SYSTEM_THEME_NAME } from "./system-theme.ts";
 
+/** wisp default theme (navi nightshadeNeon), used until the user picks another. */
+export const DEFAULT_THEME_NAME = "nightshadeNeon";
+
 // ============================================================================
 // Types & Schema
 // ============================================================================
@@ -383,7 +386,9 @@ function getBuiltinThemes(): Record<string, ThemeJson> {
 		const themesDir = getThemesDir();
 		const darkPath = path.join(themesDir, "dark.json");
 		const lightPath = path.join(themesDir, "light.json");
+		const nightshadeNeonPath = path.join(themesDir, `${DEFAULT_THEME_NAME}.json`);
 		BUILTIN_THEMES = {
+			[DEFAULT_THEME_NAME]: JSON.parse(stripBom(fs.readFileSync(nightshadeNeonPath, "utf-8"))) as ThemeJson,
 			dark: JSON.parse(stripBom(fs.readFileSync(darkPath, "utf-8"))) as ThemeJson,
 			light: JSON.parse(stripBom(fs.readFileSync(lightPath, "utf-8"))) as ThemeJson,
 		};
@@ -427,10 +432,11 @@ export function getAvailableThemesWithPaths(): ThemeInfo[] {
 		addTheme({ name, path: theme.sourcePath });
 	}
 
-	// The system theme comes first: it is the default and adapts to every terminal.
-	return result.sort((a, b) =>
-		a.name === SYSTEM_THEME_NAME ? -1 : b.name === SYSTEM_THEME_NAME ? 1 : a.name.localeCompare(b.name),
-	);
+	// The wisp default comes first, then the system theme, then the rest by name.
+	return result.sort((a, b) => {
+		const rank = (name: string) => (name === DEFAULT_THEME_NAME ? 0 : name === SYSTEM_THEME_NAME ? 1 : 2);
+		return rank(a.name) - rank(b.name) || a.name.localeCompare(b.name);
+	});
 }
 
 function getCustomThemeInfos(): ThemeInfo[] {
@@ -685,7 +691,7 @@ export function setRegisteredThemes(themes: Theme[]): void {
 }
 
 export function initTheme(themeName?: string, enableWatcher: boolean = false): void {
-	const name = themeName ?? SYSTEM_THEME_NAME;
+	const name = themeName ?? DEFAULT_THEME_NAME;
 	currentThemeName = name;
 	try {
 		setGlobalTheme(loadTheme(name));
@@ -693,9 +699,9 @@ export function initTheme(themeName?: string, enableWatcher: boolean = false): v
 			startThemeWatcher();
 		}
 	} catch (_error) {
-		// Theme is invalid - fall back to the system theme silently
-		currentThemeName = SYSTEM_THEME_NAME;
-		setGlobalTheme(loadTheme(SYSTEM_THEME_NAME));
+		// Theme is invalid - fall back to the wisp default silently
+		currentThemeName = DEFAULT_THEME_NAME;
+		setGlobalTheme(loadTheme(DEFAULT_THEME_NAME));
 		// Don't start watcher for fallback theme
 	}
 }
@@ -712,9 +718,9 @@ export function setTheme(name: string, enableWatcher: boolean = false): { succes
 		}
 		return { success: true };
 	} catch (error) {
-		// Theme is invalid - fall back to the system theme
-		currentThemeName = SYSTEM_THEME_NAME;
-		setGlobalTheme(loadTheme(SYSTEM_THEME_NAME));
+		// Theme is invalid - fall back to the wisp default
+		currentThemeName = DEFAULT_THEME_NAME;
+		setGlobalTheme(loadTheme(DEFAULT_THEME_NAME));
 		// Don't start watcher for fallback theme
 		return {
 			success: false,
@@ -744,6 +750,7 @@ function startThemeWatcher(): void {
 		!currentThemeName ||
 		currentThemeName === "dark" ||
 		currentThemeName === "light" ||
+		currentThemeName === DEFAULT_THEME_NAME ||
 		currentThemeName === SYSTEM_THEME_NAME
 	) {
 		return;
@@ -832,7 +839,7 @@ export function stopThemeWatcher(): void {
  * Used by HTML export to generate CSS custom properties.
  */
 export function getResolvedThemeColors(themeName?: string): Record<string, string> {
-	const colors = loadTheme(themeName ?? currentThemeName ?? SYSTEM_THEME_NAME).colors;
+	const colors = loadTheme(themeName ?? currentThemeName ?? DEFAULT_THEME_NAME).colors;
 	return Object.fromEntries(Object.entries(colors).map(([token, color]) => [token, colorToHex(color)]));
 }
 
@@ -840,7 +847,7 @@ export function getResolvedThemeColors(themeName?: string): Record<string, strin
  * Check if a theme is a "light" theme (for CSS that needs light/dark variants).
  */
 export function isLightTheme(themeName?: string): boolean {
-	return loadTheme(themeName ?? currentThemeName ?? SYSTEM_THEME_NAME).appearance === "light";
+	return loadTheme(themeName ?? currentThemeName ?? DEFAULT_THEME_NAME).appearance === "light";
 }
 
 /**
@@ -852,7 +859,7 @@ export function getThemeExportColors(themeName?: string): {
 	cardBg?: string;
 	infoBg?: string;
 } {
-	const name = themeName ?? currentThemeName ?? SYSTEM_THEME_NAME;
+	const name = themeName ?? currentThemeName ?? DEFAULT_THEME_NAME;
 	if (name === SYSTEM_THEME_NAME) return {};
 	try {
 		const themeJson = loadThemeJson(name);
